@@ -32,7 +32,7 @@ function dial() {
   w.onstatus = s => { if (ws === w) lost(s); };
 }
 function redial() { const w = ws; ws = null; up = false; if (w) { w.onclose = null; w.close(); } dial(); }
-setInterval(() => { if (up) { send({ t: 'ping', n: 1 }); if (now() - last > 7500) redial(); } }, 1500);
+setInterval(() => { if (up) { send({ t: 'ping', n: 1 }); if (now() - last > 5000) redial(); } }, 1500);
 /** the little "finding the TV" screen. Shown only after a moment, so a quick blip is never noticed */
 let lostT = 0;
 function lost(s) {
