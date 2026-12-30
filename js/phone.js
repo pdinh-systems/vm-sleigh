@@ -69,7 +69,7 @@ document.addEventListener('click', e => {
   if (a === 'animal') { me.animal = b.dataset.v; store.set('me', me); draw(); } else if (a === 'skin') { me.skin = +b.dataset.v; store.set('me', me); draw(); }
   else if (a === 'word') { me.word = (me.word + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length; store.set('me', me); draw(); }
   else if (a === 'join') { want = true; big(); store.set('in', code + location.host); awake(); if (up) join(); else { lost(); draw(); } }
-  else if (a === 'find') send({ t: 'find' }); else if (a === 'back') send({ t: 'i', b: 0 }); else if (a === 'change') { send({ t: 'leave' }); want = false; store.set('in', ''); st = null; draw(); } else if (a === 'retry') { tries = 0; redial(); lost(); }
+  else if (a === 'find') send({ t: 'find' }); else if (a === 'ok') { send({ t: 'ok' }); b.disabled = true; b.textContent = 'Waiting for the others'; } else if (a === 'back') send({ t: 'i', b: 0 }); else if (a === 'change') { send({ t: 'leave' }); want = false; store.set('in', ''); st = null; draw(); } else if (a === 'retry') { tries = 0; redial(); lost(); }
 });
 
 // ---------- screens ----------
@@ -94,7 +94,8 @@ function draw() {
     show('crew ' + c + '|' + JSON.stringify(s.mates.map(m => m.n + m.off)), `<div class="flag"><i>${icon(s.crew)}</i><small>You’re on the</small><h1>${CREWS[s.crew].name} sleigh</h1><p>Find everyone with this color and stand together</p></div><div class="mates">${s.mates.map(m => `<div class="${m.me ? 'me' : ''}"><img src="${pic(m.a, m.k)}"><b>${esc(m.n)}</b>${m.me ? '<em>you</em>' : ''}</div>`).join('')}</div>`); return;
   }
   if ((s.ph === 'intro' || s.ph === 'play') && s.nap) { show(`note ${c}|nap`, `<div class="big" data-act="back"><i>${icon(s.crew)}</i><div class="tx"><small>Still there?</small><h1 class="t">Tap to hop back in</h1><p>Your crew is steering for you</p></div></div>`); return; }
-  if (s.ph === 'teach' && s.card) { show(`note ${c}|card${s.btn}`, `<div class="big"><div class="mine">${[...s.btn].map(j => `<i>${glyph(j)}</i>`).join('')}</div><div class="tx"><small>Your button is</small><h1 class="t">${[...s.btn].map(j => JOB[j]).join(' + ')}</h1><p>Watch the TV to see how to play</p></div></div>`); return; }
+  if (s.read && s.btn) { // reading time: my button, what to do, and Got it!
+    const jobs = [...s.btn].map(j => JOB[j]).join(' + '); show(`note ${c}|read${s.ph}${s.goal || ''}${s.btn}${s.ready ? 1 : 0}`, `<div class="big"><div class="mine${s.btn.length > 2 ? ' many' : ''}">${[...s.btn].map(j => `<i>${glyph(j)}</i>`).join('')}</div><div class="tx"><small>${s.goal ? esc(s.title) : 'Your button is'}</small><h1 class="t">${s.goal ? esc(s.goal) : jobs}</h1><p>${s.goal ? 'Your button is ' + jobs : 'Watch the TV to see how to play'}</p></div></div><button class="go got" data-act="ok" ${s.ready ? 'disabled' : ''}>${s.ready ? 'Waiting for the others' : 'Got it!'}</button>`); return; }
   if ((s.ph === 'intro' || s.ph === 'play' || s.ph === 'teach') && s.btn) {
     const names = s.mates.filter(m => !m.me && m.j).map(m => `<span>${[...m.j].map(glyph).join('')}${esc(m.n.split(' ')[0])}</span>`).join('');
     const fresh = show(`play ${c}|${s.btn}|${names}`, strip(s) + pad(s.btn) + `<footer>${names || '<span>You steer everything!</span>'}</footer>`);
