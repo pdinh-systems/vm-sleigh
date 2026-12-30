@@ -10,7 +10,15 @@ const me = store.get('me') || { animal: ANIMALS[Math.floor(Math.random() * 12)],
 let token = store.get('token'); if (!token) store.set('token', token = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''));
 const pic = (a, k) => `./img/${a}-${k}.webp`, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const ARROW = '<svg viewBox="0 0 100 100"><path d="M50 8 90 52H67v36a6 6 0 0 1-6 6H39a6 6 0 0 1-6-6V52H10z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>', TURBO = '<svg viewBox="0 0 100 100"><path d="M60 6 18 56h26l-8 38 46-54H54z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>';
-const glyph = j => `<span class="gl g-${j}">${j === 't' ? TURBO : ARROW}</span>`, TURN = { l: 'left', r: 'right', u: 'up', d: 'down', t: 'turbo' };
+const glyph = j => `<span class="gl g-${j}">${j === 't' ? TURBO : ARROW}</span>`;
+const HINT = { l: 'Hold to go left', r: 'Hold to go right', u: 'Hold to go up', d: 'Hold to go down', t: 'Tap for a speed boost' };
+
+// ---------- always sideways ----------
+const box = $('#stage'), droid = /Android/i.test(navigator.userAgent);
+function frame() { const w = innerWidth, h = innerHeight, up = h > w, W = Math.max(w, h), H = Math.min(w, h), st = document.documentElement.style; st.setProperty('--W', W + 'px'); st.setProperty('--H', H + 'px'); st.setProperty('--u', Math.min(H / 88, W / 178) + 'px'); box.classList.toggle('up', up); }
+const settle = () => { frame(); setTimeout(frame, 120); setTimeout(frame, 450); }; addEventListener('resize', settle); addEventListener('orientationchange', settle); frame();
+/** Android can also hide the browser bars and hold the phone sideways. iPhones can't, so there the page itself is turned */
+function big() { if (!droid || document.fullscreenElement) return; try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {} }
 
 // ---------- connection ----------
 let ws = null, up = false, want = store.get('in') === code + location.host && !!code || false, st = null, last = 0, tries = 0, full = false;
@@ -60,45 +68,45 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; buzz(10);
   if (a === 'animal') { me.animal = b.dataset.v; store.set('me', me); draw(); } else if (a === 'skin') { me.skin = +b.dataset.v; store.set('me', me); draw(); }
   else if (a === 'word') { me.word = (me.word + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length; store.set('me', me); draw(); }
-  else if (a === 'join') { want = true; store.set('in', code + location.host); awake(); if (up) join(); else { lost(); draw(); } }
+  else if (a === 'join') { want = true; big(); store.set('in', code + location.host); awake(); if (up) join(); else { lost(); draw(); } }
   else if (a === 'find') send({ t: 'find' }); else if (a === 'back') send({ t: 'i', b: 0 }); else if (a === 'change') { send({ t: 'leave' }); want = false; store.set('in', ''); st = null; draw(); } else if (a === 'retry') { tries = 0; redial(); lost(); }
 });
 
 // ---------- screens ----------
 let sig = '';
 function show(key, html) { if (key === sig) return false; sig = key; app.className = key.split('|')[0]; app.innerHTML = html; press(); return true; }
-const strip = s => `<header class="${s.crew != null ? 'c' + s.crew : ''}">${s.crew != null ? `<i>${icon(s.crew)}</i><b>${CREWS[s.crew].name}</b>` : `<img src="${pic(s.animal, s.skin)}"><b>${esc(s.name)}</b>`}<em id="sc"></em><button data-act="find">Where ${s.crew != null ? 'are we' : 'am I'}?</button></header>`;
-const pad = btn => `<main class="pad p-${btn.length > 2 ? 'four' : btn}">${[...btn].map(j => `<div class="key k-${j}" data-j="${j}">${glyph(j)}<b>${JOB[j]}</b></div>`).join('')}</main>`;
+const strip = s => `<header class="${s.crew != null ? 'c' + s.crew : ''}">${s.crew != null ? `<i>${icon(s.crew)}</i><b>${CREWS[s.crew].name} sleigh</b>` : `<img src="${pic(s.animal, s.skin)}"><b>${esc(s.name)}</b>`}<p class="line" id="goal"></p><em id="sc"></em><button data-act="find">Where ${s.crew != null ? 'are we' : 'am I'}?</button></header>`;
+const pad = btn => `<main class="pad p-${btn.length > 2 ? 'four' : btn}">${[...btn].map(j => `<div class="key k-${j}" data-j="${j}">${glyph(j)}<span class="tx"><b>${JOB[j]}</b>${btn.length < 3 ? `<small>${HINT[j]}</small>` : ''}</span></div>`).join('')}</main>`;
 const text = (id, v) => { const e = $(id); if (e && e.textContent !== String(v)) { e.textContent = v; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } };
 
 function draw() {
   const s = want ? st : null; $('#paused').classList.toggle('on', !!s?.paused);
   if (!s || !s.id) {
-    show(['join', me.animal, me.skin, me.word, want, full].join('|'), `<div class="top"><small>Christmas Party</small><h1>Santa’s Sleigh Crew</h1></div>
-      <div class="who"><img src="${pic(me.animal, me.skin)}"><div><small>You are</small><h2>${WORDS[me.word]} ${cap(me.animal)}</h2><button class="soft" data-act="word">New name</button></div></div>
+    show(['join', me.animal, me.skin, me.word, want, full].join('|'), `<div class="who"><img src="${pic(me.animal, me.skin)}"><div><small>You are</small><h2>${WORDS[me.word]} ${cap(me.animal)}</h2><button class="soft" data-act="word">New name</button></div></div>
       <div class="pick">${ANIMALS.map(a => `<button data-act="animal" data-v="${a}" class="${a === me.animal ? 'on' : ''}"><img src="${pic(a, me.skin)}" alt="${a}"></button>`).join('')}</div>
       <div class="skins">${SKINS.map((c, i) => `<button data-act="skin" data-v="${i}" class="${i === me.skin ? 'on' : ''}" style="background:${c}" aria-label="skin ${i + 1}"></button>`).join('')}</div>
       <button class="go" data-act="join" ${want ? 'disabled' : ''}>${full ? 'The sky is full, try again' : want ? 'Joining' : 'Let’s fly!'}</button>`); return;
   }
   const c = s.crew != null ? 'c' + s.crew : '';
-  if (s.ph === 'lobby') { show('play lobby|' + s.id + s.name + s.animal + s.skin, strip(s) + `<p class="say">You’re in! Fly around on the TV while everyone joins. <button class="link" data-act="change">Change look</button></p>` + pad('lrud')); return; }
-  if (s.solo && (s.ph === 'intro' || s.ph === 'play')) { show('play|solo' + s.name, strip(s) + `<p class="say">Catch the stars!</p>` + pad('lrud')); text('#sc', s.score || 0); return; }
-  if (s.solo && s.ph === 'result') { show('note|solores', `<div class="big"><img src="${pic(s.animal, s.skin)}"><small>You caught</small><h1>${s.score}</h1><p>${s.score === 1 ? 'star' : 'stars'}. Next up: your crew!</p></div>`); return; }
-  if (s.crew == null) { show('note|wait', `<div class="big"><img src="${pic(s.animal, s.skin)}"><h1>Almost there</h1><p>Look at the TV</p></div>`); return; }
+  if (s.ph === 'lobby') { show('play lobby|' + s.id + s.name + s.animal + s.skin, strip(s).replace('</header>', '<button data-act="change">Change look</button></header>') + pad('lrud')); text('#goal', 'You’re in! Fly around'); return; }
+  if (s.crew == null) { show('note|wait', `<div class="big"><img src="${pic(s.animal, s.skin)}"><div class="tx"><h1 class="t">Almost there</h1><p>Look at the TV</p></div></div>`); return; }
   if (s.ph === 'crews') {
-    show('crew ' + c + '|' + JSON.stringify(s.mates.map(m => m.n + m.off)), `<div class="flag"><i>${icon(s.crew)}</i><small>Your crew</small><h1>${CREWS[s.crew].name}</h1><p>Hold your phone up and find each other!</p></div><div class="mates">${s.mates.map(m => `<div class="${m.me ? 'me' : ''}"><img src="${pic(m.a, m.k)}"><b>${esc(m.n)}</b>${m.me ? '<em>you</em>' : ''}</div>`).join('')}</div>`); return;
+    show('crew ' + c + '|' + JSON.stringify(s.mates.map(m => m.n + m.off)), `<div class="flag"><i>${icon(s.crew)}</i><small>You’re on the</small><h1>${CREWS[s.crew].name} sleigh</h1><p>Find everyone with this color and stand together</p></div><div class="mates">${s.mates.map(m => `<div class="${m.me ? 'me' : ''}"><img src="${pic(m.a, m.k)}"><b>${esc(m.n)}</b>${m.me ? '<em>you</em>' : ''}</div>`).join('')}</div>`); return;
   }
-  if ((s.ph === 'intro' || s.ph === 'play') && s.nap) { show(`note ${c}|nap`, `<div class="big" data-act="back"><i>${icon(s.crew)}</i><small>Still there?</small><h1 class="t">Tap to hop back in</h1><p>Your crew is steering for you</p></div>`); return; }
-  if ((s.ph === 'intro' || s.ph === 'play') && s.btn) {
+  if ((s.ph === 'intro' || s.ph === 'play') && s.nap) { show(`note ${c}|nap`, `<div class="big" data-act="back"><i>${icon(s.crew)}</i><div class="tx"><small>Still there?</small><h1 class="t">Tap to hop back in</h1><p>Your crew is steering for you</p></div></div>`); return; }
+  if (s.ph === 'teach' && s.card) { show(`note ${c}|card${s.btn}`, `<div class="big"><div class="mine">${[...s.btn].map(j => `<i>${glyph(j)}</i>`).join('')}</div><div class="tx"><small>Your button is</small><h1 class="t">${[...s.btn].map(j => JOB[j]).join(' + ')}</h1><p>Watch the TV to see how to play</p></div></div>`); return; }
+  if ((s.ph === 'intro' || s.ph === 'play' || s.ph === 'teach') && s.btn) {
     const names = s.mates.filter(m => !m.me && m.j).map(m => `<span>${[...m.j].map(glyph).join('')}${esc(m.n.split(' ')[0])}</span>`).join('');
     const fresh = show(`play ${c}|${s.btn}|${names}`, strip(s) + pad(s.btn) + `<footer>${names || '<span>You steer everything!</span>'}</footer>`);
-    if (fresh && now() - swapped < 1500) { const e = document.createElement('div'); e.className = 'swap'; e.innerHTML = `<b>New job!</b><div>${[...s.btn].map(glyph).join('')}</div><p>${s.btn.length > 2 ? 'You steer everything' : [...s.btn].map(j => JOB[j]).join(' and ')}</p>`; app.append(e); setTimeout(() => e.remove(), 1000); }
+    if (fresh && now() - swapped < 1500) { const e = document.createElement('div'); e.className = 'swap'; e.innerHTML = `<div>${[...s.btn].map(glyph).join('')}</div><span><b>New button!</b><p>${s.btn.length > 2 ? 'All four' : [...s.btn].map(j => JOB[j]).join(' + ')}</p></span>`; app.append(e); setTimeout(() => e.remove(), 1700); }
+    const mine = s.ph === 'teach' && s.call && s.btn.includes(s.call) && !s.did, line = s.ph === 'teach' ? s.ok ? 'You’re ready!' : mine ? (s.call === 't' ? 'Your turn! Tap it now' : 'Your turn! Hold it now') : s.call && s.btn.includes(s.call) ? 'Nice!' : 'Wait for the TV to call you' : s.goal || '';
+    if ($('#goal') && $('#goal').textContent !== line) $('#goal').textContent = line; $('#goal')?.classList.toggle('now', mine); app.querySelectorAll('.key').forEach(e => e.classList.toggle('call', mine && e.dataset.j === s.call));
     text('#sc', s.ph === 'play' ? s.score : ''); app.querySelectorAll('.k-t').forEach(e => { e.classList.toggle('wait', s.ready === false); }); return;
   }
   const nth = n => n + (['', 'st', 'nd', 'rd'][n] || 'th');
-  if (s.ph === 'result') { show(`note ${c}|r` + s.pts, `<div class="big"><i>${icon(s.crew)}</i><small>${s.first ? 'You won this round!' : CREWS[s.crew].name}</small><h1>+${s.got}</h1><p>${s.pts} points. You are ${nth(s.place)} of ${s.of}</p></div>`); return; }
-  if (s.ph === 'end') { show(`note ${c}|e`, `<div class="big"><i>${icon(s.crew)}</i><small>${s.place === 1 ? 'Best sleigh crew!' : CREWS[s.crew].name}</small><h1 class="t">${esc(s.award || '')}</h1><p>${s.pts} points, ${nth(s.place)} place</p></div>`); return; }
-  show('note|look', `<div class="big"><h1>Look at the TV</h1></div>`);
+  if (s.ph === 'result') { show(`note ${c}|r` + s.pts, `<div class="big"><i>${icon(s.crew)}</i><div class="tx"><small>${s.first ? 'You won this round!' : CREWS[s.crew].name + ' sleigh'}</small><h1>+${s.got}</h1><p>${s.pts} points. You are ${nth(s.place)} of ${s.of}</p></div></div>`); return; }
+  if (s.ph === 'end') { show(`note ${c}|e`, `<div class="big"><i>${icon(s.crew)}</i><div class="tx"><small>${s.place === 1 ? 'You won!' : CREWS[s.crew].name + ' sleigh'}</small><h1 class="t">${esc(s.award || '')}</h1><p>${s.pts} points, ${nth(s.place)} place</p></div></div>`); return; }
+  show('note|look', `<div class="big"><h1 class="t">Look at the TV</h1></div>`);
 }
 for (const a of ANIMALS) new Image().src = pic(a, me.skin);
 draw(); lost(); dial();
