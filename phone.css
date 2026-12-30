@@ -1,5 +1,5 @@
 /* The phone is always a sideways controller. If it is held upright, the whole page is turned, so people turn their phone. --u is one small step, set in phone.js */
-@import url('./fonts/baloo.css?v=bb6328b3');@import url('./crews.css?v=bb6328b3');
+@import url('./fonts/baloo.css?v=9595ddba');@import url('./crews.css?v=9595ddba');
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 :root{--ink:#2b3560;--cream:#fffaf3;--c:#ff6b7f;--d:#c93a53;--l:#ffd9de;--u:4px;--cane:url(./img/knit-stripe.webp) center/48px auto;--knit:url(./img/knit.webp) center/34px auto;--st:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px)}
 html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;font-family:"Baloo 2",system-ui,sans-serif;color:var(--ink);line-height:1.1;touch-action:none}body{background:#a8d3ee url(./img/sweater.webp) center top/300px auto}

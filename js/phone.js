@@ -1,6 +1,6 @@
 // The phone: pick a character, join, then big buttons. Nothing is ever typed.
-import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cap, shuffle } from './data.js?v=bb6328b3';
-import { GuestLink, cleanCode } from './link.js?v=bb6328b3';
+import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cap, shuffle } from './data.js?v=9595ddba';
+import { GuestLink, cleanCode } from './link.js?v=9595ddba';
 
 const $ = s => document.querySelector(s), app = $('#app'), now = () => performance.now(), store = { get: k => { try { return JSON.parse(localStorage['sleigh.' + k] ?? 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage['sleigh.' + k] = JSON.stringify(v); } catch {} } };
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
@@ -32,7 +32,7 @@ function dial() {
   w.onstatus = s => { if (ws === w) lost(s); };
 }
 function redial() { const w = ws; ws = null; up = false; if (w) { w.onclose = null; w.close(); } dial(); }
-setInterval(() => { if (up) { send({ t: 'ping', n: 1 }); if (now() - last > 5000) redial(); } }, 1500);
+setInterval(() => { if (up) { if (want && !st && !full) join(); send({ t: 'ping', n: 1 }); if (now() - last > 5000) redial(); } }, 1500);
 /** the little "finding the TV" screen. Shown only after a moment, so a quick blip is never noticed */
 let lostT = 0;
 function lost(s) {

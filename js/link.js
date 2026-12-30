@@ -43,7 +43,7 @@ export class HostLink { // stands in for the local server's socket on the big-sc
     try { await pc.setLocalDescription(await pc.createOffer()); await gathered(pc); k.sdp = pc.localDescription.sdp; this.tell(cid, { k: 'offer', sdp: k.sdp }); } catch (e) { this.drop(k); }
   }
   opened(k) { if (k.open) return; k.open = true; k.at = Date.now(); this.up({ t: 'open', c: k.c }); this.put(k, '{"t":"tv","on":true}'); }
-  from(k, s) { if (!k.open) return; k.at = Date.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m.t === 'ping') return this.put(k, JSON.stringify({ t: 'pong', n: m.n })); if (m.q) { if (m.q <= (k.seq || 0)) return; k.seq = m.q; } this.up({ t: 'm', c: k.c, m }); }
+  from(k, s) { if (!k.open) { if (k.ctl && k.ctl.readyState === 'open') this.opened(k); else return; } k.at = Date.now(); let m; try { m = JSON.parse(s); } catch { return; } if (m.t === 'ping') return this.put(k, JSON.stringify({ t: 'pong', n: m.n })); if (m.q) { if (m.q <= (k.seq || 0)) return; k.seq = m.q; } this.up({ t: 'm', c: k.c, m }); }
   put(k, s) { if (k.relay) { (k.out ||= []).push(s); if (!k.ot) k.ot = setTimeout(() => { k.ot = 0; const d = k.out; k.out = []; this.tell(k.cid, { k: 'r', d }); }, 60); } else if (k.ctl && k.ctl.readyState === 'open') { try { k.ctl.send(s); } catch {} } }
   send(d) {
     if (typeof d !== 'string') { const c = new DataView(d.buffer, d.byteOffset).getUint32(0, true); for (const k of this.C.values()) if (k.c === c && k.pic && k.pic.readyState === 'open' && k.pic.bufferedAmount < 9e4) { try { k.pic.send(d.slice(4)); } catch {} } return; }
