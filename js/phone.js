@@ -1,12 +1,13 @@
-// The phone: pick a character, join, then big buttons. Nothing is ever typed.
-import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cap, shuffle } from './data.js?v=9595ddba';
-import { GuestLink, cleanCode } from './link.js?v=9595ddba';
+// The phone: type your name, pick a character, join, then big buttons.
+import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cleanName } from './data.js?v=81ae99d3';
+import { GuestLink, cleanCode } from './link.js?v=81ae99d3';
 
-const $ = s => document.querySelector(s), app = $('#app'), now = () => performance.now(), store = { get: k => { try { return JSON.parse(localStorage['sleigh.' + k] ?? 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage['sleigh.' + k] = JSON.stringify(v); } catch {} } };
+const $ = s => document.querySelector(s), app = $('#app'), nm = $('#nm'), now = () => performance.now(), store = { get: k => { try { return JSON.parse(localStorage['sleigh.' + k] ?? 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage['sleigh.' + k] = JSON.stringify(v); } catch {} } };
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
 const LAN = /^(\d+\.){3}\d+$/.test(location.hostname) && location.hostname !== '127.0.0.1';
 const code = cleanCode(location.hash.slice(1) || new URLSearchParams(location.search).get('code') || '');
 const me = store.get('me') || { animal: ANIMALS[Math.floor(Math.random() * 12)], skin: 1 + Math.floor(Math.random() * 3), word: Math.floor(Math.random() * WORDS.length) };
+me.name = cleanName(me.name); let naming = !me.name; const typed = () => { try { return cleanName(JSON.parse(localStorage.partypad).name); } catch { return ''; } }; // already typed it in the team game? then it is filled in here
 let token = store.get('token'); if (!token) store.set('token', token = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''));
 const pic = (a, k) => `./img/${a}-${k}.webp`, esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
 const ARROW = '<svg viewBox="0 0 100 100"><path d="M50 8 90 52H67v36a6 6 0 0 1-6 6H39a6 6 0 0 1-6-6V52H10z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>', TURBO = '<svg viewBox="0 0 100 100"><path d="M60 6 18 56h26l-8 38 46-54H54z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg>';
@@ -16,14 +17,14 @@ const HINT = { l: 'Hold to go left', r: 'Hold to go right', u: 'Hold to go up', 
 // ---------- always sideways ----------
 const box = $('#stage'), droid = /Android/i.test(navigator.userAgent);
 function frame() { const w = innerWidth, h = innerHeight, up = h > w, W = Math.max(w, h), H = Math.min(w, h), st = document.documentElement.style; st.setProperty('--W', W + 'px'); st.setProperty('--H', H + 'px'); st.setProperty('--u', Math.min(H / 88, W / 178) + 'px'); box.classList.toggle('up', up); }
-const settle = () => { frame(); setTimeout(frame, 120); setTimeout(frame, 450); }; addEventListener('resize', settle); addEventListener('orientationchange', settle); frame();
+const settle = () => { frame(); setTimeout(frame, 120); setTimeout(() => { frame(); fit(); }, 450); }; addEventListener('resize', settle); addEventListener('orientationchange', settle); frame();
 /** Android can also hide the browser bars and hold the phone sideways. iPhones can't, so there the page itself is turned */
 function big() { if (!droid || document.fullscreenElement) return; try { document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {}); } catch {} }
 
 // ---------- connection ----------
-let ws = null, up = false, want = store.get('in') === code + location.host && !!code || false, st = null, last = 0, tries = 0, full = false;
+let ws = null, up = false, want = store.get('in') === code + location.host && !!code && !naming, st = null, last = 0, tries = 0, full = false;
 const send = o => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
-const join = () => send({ t: 'join', token, animal: me.animal, skin: me.skin, word: me.word });
+const join = () => send({ t: 'join', token, animal: me.animal, skin: me.skin, word: me.word, name: me.name });
 function dial() {
   if (ws) return; if (!LAN && code.length !== 5) return; const w = ws = new GuestLink(code); last = now();
   w.onopen = () => { if (ws !== w) return; up = true; tries = 0; last = now(); send({ t: 'hi' }); if (want) join(); lost(); };
@@ -59,15 +60,21 @@ const drop = () => { held.clear(); press(); }; addEventListener('blur', drop); a
 document.addEventListener('visibilitychange', () => { if (document.hidden) { drop(); send({ t: 'away', v: 1 }); } else { awake(); if (up && now() - last < 4000) send({ t: 'away', v: 0 }); else redial(); } });
 addEventListener('pageshow', e => { if (e.persisted) redial(); }); addEventListener('online', () => { if (!up) redial(); });
 let wl = null; async function awake() { try { if (navigator.wakeLock && !document.hidden && (!wl || wl.released)) wl = await navigator.wakeLock.request('screen'); } catch {} }
-for (const k of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(k, e => e.preventDefault());
+for (const k of ['contextmenu', 'gesturestart', 'gesturechange', 'dblclick', 'selectstart', 'dragstart']) document.addEventListener(k, e => { if (e.target !== nm) e.preventDefault(); });
 document.addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest?.('.pick')) e.preventDefault(); }, { passive: false });
 document.addEventListener('touchstart', e => { if (e.target.closest?.('[data-j]')) e.preventDefault(); }, { passive: false }); // no magnifier, no text selection
+
+// ---------- your name: the one screen that is not sideways, because the keyboard isn't ----------
+nm.value = me.name || typed();
+function ask() { naming = true; nm.value = me.name; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); draw(); nm.focus(); nm.setSelectionRange(99, 99); }
+$('#ask').addEventListener('submit', e => { e.preventDefault(); const n = cleanName(nm.value); if (!n) { nm.value = ''; nm.classList.remove('nope'); void nm.offsetWidth; nm.classList.add('nope'); nm.focus(); return; } buzz(10); me.name = n; store.set('me', me); naming = false; nm.blur(); draw(); scrollTo(0, 0); settle(); });
+$('#ask').addEventListener('click', e => { if (!e.target.closest('button') && e.target !== nm) nm.focus(); });
 
 // ---------- taps ----------
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act; buzz(10);
   if (a === 'animal') { me.animal = b.dataset.v; store.set('me', me); draw(); } else if (a === 'skin') { me.skin = +b.dataset.v; store.set('me', me); draw(); }
-  else if (a === 'word') { me.word = (me.word + 1 + Math.floor(Math.random() * (WORDS.length - 1))) % WORDS.length; store.set('me', me); draw(); }
+  else if (a === 'name') ask();
   else if (a === 'join') { want = true; big(); store.set('in', code + location.host); awake(); if (up) join(); else { lost(); draw(); } }
   else if (a === 'find') send({ t: 'find' }); else if (a === 'ok') { send({ t: 'ok' }); b.disabled = true; b.textContent = 'Waiting for the others'; } else if (a === 'back') send({ t: 'i', b: 0 }); else if (a === 'change') { send({ t: 'leave' }); want = false; store.set('in', ''); st = null; draw(); } else if (a === 'retry') { tries = 0; redial(); lost(); }
 });
@@ -79,13 +86,16 @@ const strip = s => `<header class="${s.crew != null ? 'c' + s.crew : ''}">${s.cr
 const pad = btn => `<main class="pad p-${btn.length > 2 ? 'four' : btn}">${[...btn].map(j => `<div class="key k-${j}" data-j="${j}">${glyph(j)}<span class="tx"><b>${JOB[j]}</b>${btn.length < 3 ? `<small>${HINT[j]}</small>` : ''}</span></div>`).join('')}</main>`;
 const text = (id, v) => { const e = $(id); if (e && e.textContent !== String(v)) { e.textContent = v; e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); } };
 
+/** a long name gets smaller letters instead of being cut off */
+function fit() { const e = $('.who h2'); if (!e) return; e.style.fontSize = ''; const k = e.clientWidth / e.scrollWidth; if (k < 1) e.style.fontSize = `calc(var(--u)*${(7 * k * .97).toFixed(2)})`; }
+
 function draw() {
-  const s = want ? st : null; $('#paused').classList.toggle('on', !!s?.paused);
+  const s = want ? st : null; $('#ask').classList.toggle('on', naming && (LAN || code.length === 5)); $('#paused').classList.toggle('on', !!s?.paused);
   if (!s || !s.id) {
-    show(['join', me.animal, me.skin, me.word, want, full].join('|'), `<div class="who"><img src="${pic(me.animal, me.skin)}"><div><small>You are</small><h2>${WORDS[me.word]} ${cap(me.animal)}</h2><button class="soft" data-act="word">New name</button></div></div>
+    show(['join', me.animal, me.skin, me.name, want, full].join('|'), `<div class="who"><img src="${pic(me.animal, me.skin)}"><div><small>You are</small><h2>${esc(me.name)}</h2><button class="soft" data-act="name">Change name</button></div></div>
       <div class="pick">${ANIMALS.map(a => `<button data-act="animal" data-v="${a}" class="${a === me.animal ? 'on' : ''}"><img src="${pic(a, me.skin)}" alt="${a}"></button>`).join('')}</div>
       <div class="skins">${SKINS.map((c, i) => `<button data-act="skin" data-v="${i}" class="${i === me.skin ? 'on' : ''}" style="background:${c}" aria-label="skin ${i + 1}"></button>`).join('')}</div>
-      <button class="go" data-act="join" ${want ? 'disabled' : ''}>${full ? 'The sky is full, try again' : want ? 'Joining' : 'Let’s fly!'}</button>`); return;
+      <button class="go" data-act="join" ${want ? 'disabled' : ''}>${full ? 'The sky is full, try again' : want ? 'Joining' : 'Let’s fly!'}</button>`); fit(); return;
   }
   const c = s.crew != null ? 'c' + s.crew : '';
   if (s.ph === 'lobby') { show('play lobby|' + s.id + s.name + s.animal + s.skin, strip(s).replace('</header>', '<button data-act="change">Change look</button></header>') + pad('lrud')); text('#goal', 'You’re in! Fly around'); return; }
@@ -97,7 +107,7 @@ function draw() {
   if (s.read && s.btn) { // reading time: my button, what to do, and Got it!
     const jobs = [...s.btn].map(j => JOB[j]).join(' + '); show(`note ${c}|read${s.ph}${s.goal || ''}${s.btn}${s.got ? 1 : 0}`, `<div class="big"><div class="mine${s.btn.length > 2 ? ' many' : ''}">${[...s.btn].map(j => `<i>${glyph(j)}</i>`).join('')}</div><div class="tx"><small>${s.goal ? esc(s.title) : 'Your button is'}</small><h1 class="t">${s.goal ? esc(s.goal) : jobs}</h1><p>${s.goal ? 'Your button is ' + jobs : 'Watch the TV to see how to play'}</p></div></div><button class="go got" data-act="ok" ${s.got ? 'disabled' : ''}>${s.got ? 'Waiting for the others' : 'Got it!'}</button>`); return; }
   if ((s.ph === 'intro' || s.ph === 'play' || s.ph === 'teach') && s.btn) {
-    const names = s.mates.filter(m => !m.me && m.j).map(m => `<span>${[...m.j].map(glyph).join('')}${esc(m.n.split(' ')[0])}</span>`).join('');
+    const names = s.mates.filter(m => !m.me && m.j).map(m => `<span>${[...m.j].map(glyph).join('')}<u>${esc(m.n)}</u></span>`).join('');
     const fresh = show(`play ${c}|${s.btn}|${names}`, strip(s) + pad(s.btn) + `<footer>${names || '<span>You steer everything!</span>'}</footer>`);
     if (fresh && now() - swapped < 1500) { const e = document.createElement('div'); e.className = 'swap'; e.innerHTML = `<div>${[...s.btn].map(glyph).join('')}</div><span><b>New button!</b><p>${s.btn.length > 2 ? 'All four' : [...s.btn].map(j => JOB[j]).join(' + ')}</p></span>`; app.append(e); setTimeout(() => e.remove(), 1700); }
     const mine = s.ph === 'teach' && s.call && s.btn.includes(s.call) && !s.did, line = s.ph === 'teach' ? s.ok ? 'You’re ready!' : mine ? (s.call === 't' ? 'Your turn! Tap it now' : 'Your turn! Hold it now') : s.call && s.btn.includes(s.call) ? 'Nice!' : 'Wait for the TV to call you' : s.goal || '';

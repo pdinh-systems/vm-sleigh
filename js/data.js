@@ -24,10 +24,13 @@ const SCARF = ['#fff6ea', '#fff6ea', '#e8435c', '#fff6ea', '#ffd45e', '#fff6ea',
 export const TEAMS = [...CREWS.map((c, i) => ({ ...c, scarf: SCARF[i] })), ...ANIMALS.map(a => ({ name: a, color: COAT[a], dark: '#6a4a8c', light: '#ffffff', scarf: ['panda', 'cow', 'bunny', 'cat'].includes(a) ? '#e8435c' : '#fff6ea' }))]; // folk.js reads its colours from here
 export const SKINS = ['#ffe3cf', '#f8d2ae', '#e8b88a', '#c88d62', '#98664a'];
 
-// Nobody types a name: each player is a word plus their animal, like Boba Panda. Only the number of the word is sent.
+// Everybody types their own first name. The words are only for robots (Boba Panda), or if a name can't be used.
+export const NAME_MAX = 12;
+/** letters in any language, numbers, and the few marks real names use. No emoji */
+export const cleanName = s => [...String(s ?? '').normalize('NFC').replace(/[^\p{L}\p{M}\p{N} .'’-]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('').trim();
 export const WORDS = ['Boba', 'Cocoa', 'Mochi', 'Sprinkle', 'Waffle', 'Jingle', 'Taro', 'Maple', 'Toffee', 'Cinnamon', 'Pudding', 'Cookie', 'Frosty', 'Twinkle', 'Noodle', 'Button', 'Biscuit', 'Muffin', 'Sesame', 'Honey', 'Peanut', 'Matcha', 'Snowy', 'Lychee', 'Mango', 'Dumpling', 'Pebble', 'Marble', 'Tofu', 'Pepper'];
 export const cap = s => s[0].toUpperCase() + s.slice(1);
-export const fullName = p => WORDS[p.word] + ' ' + cap(p.animal);
+export const fullName = p => p.name || WORDS[p.word] + ' ' + cap(p.animal);
 
 // ---------- controls ----------
 export const BIT = { l: 1, r: 2, u: 4, d: 8, t: 16 };
