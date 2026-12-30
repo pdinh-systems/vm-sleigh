@@ -1,6 +1,6 @@
 // The phone: pick a character, join, then big buttons. Nothing is ever typed.
-import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cap, shuffle } from './data.js';
-import { GuestLink, cleanCode } from './link.js';
+import { ANIMALS, WORDS, SKINS, CREWS, BIT, JOB, icon, cap, shuffle } from './data.js?v=bb6328b3';
+import { GuestLink, cleanCode } from './link.js?v=bb6328b3';
 
 const $ = s => document.querySelector(s), app = $('#app'), now = () => performance.now(), store = { get: k => { try { return JSON.parse(localStorage['sleigh.' + k] ?? 'null'); } catch { return null; } }, set: (k, v) => { try { localStorage['sleigh.' + k] = JSON.stringify(v); } catch {} } };
 const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
